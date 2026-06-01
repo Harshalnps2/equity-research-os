@@ -1,0 +1,540 @@
+import { randomUUID } from "node:crypto";
+import { asc, desc, eq } from "drizzle-orm";
+import { getDb, type AppDb } from "./client";
+import {
+  companies,
+  decisionLogs,
+  documents,
+  memoSources,
+  memos,
+  monitorItems,
+  prompts,
+  researchQuestions
+} from "./schema";
+
+export type Company = typeof companies.$inferSelect;
+export type CompanyInsert = typeof companies.$inferInsert;
+export type ResearchDocument = typeof documents.$inferSelect;
+export type PromptTemplate = typeof prompts.$inferSelect;
+export type Memo = typeof memos.$inferSelect;
+export type MemoSource = typeof memoSources.$inferSelect;
+export type DecisionLog = typeof decisionLogs.$inferSelect;
+export type MonitorItem = typeof monitorItems.$inferSelect;
+export type ResearchQuestion = typeof researchQuestions.$inferSelect;
+
+type CompanyUpdateInput = Partial<Omit<Company, "createdAt" | "updatedAt">> & {
+  baseCaseValue?: number | string | null;
+  bullCaseValue?: number | string | null;
+  bearCaseValue?: number | string | null;
+  currentPrice?: number | string | null;
+};
+
+export type MemoSourceReference = MemoSource & {
+  document: ResearchDocument | null;
+};
+
+function timestamp() {
+  return new Date().toISOString();
+}
+
+function normalizeTicker(ticker: string) {
+  return ticker.trim().toUpperCase();
+}
+
+function includesText(value: string | null | undefined, query: string) {
+  return (value ?? "").toLowerCase().includes(query.toLowerCase());
+}
+
+function numeric(value: number | string | null | undefined) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function listCompanies(filters?: { query?: string; status?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const status = filters?.status?.trim() ?? "";
+  return db
+    .select()
+    .from(companies)
+    .orderBy(asc(companies.ticker))
+    .all()
+    .filter((company) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(company.ticker, query) ||
+        includesText(company.name, query) ||
+        includesText(company.sector, query) ||
+        includesText(company.industry, query) ||
+        includesText(company.tags, query);
+      const matchesStatus = status === "" || company.status === status;
+      return matchesSearch && matchesStatus;
+    });
+}
+
+export function getCompany(id: string, db: AppDb = getDb()) {
+  return db.select().from(companies).where(eq(companies.id, id)).get() ?? null;
+}
+
+export function getCompanyByTicker(ticker: string, db: AppDb = getDb()) {
+  return db.select().from(companies).where(eq(companies.ticker, normalizeTicker(ticker))).get() ?? null;
+}
+
+export function createCompany(
+  input: {
+    ticker: string;
+    name: string;
+    exchange?: string;
+    sector?: string;
+    industry?: string;
+    description?: string;
+    status?: string;
+    thesisSummary?: string;
+    bearCaseSummary?: string;
+    baseCaseValue?: number | string | null;
+    bullCaseValue?: number | string | null;
+    bearCaseValue?: number | string | null;
+    currentPrice?: number | string | null;
+    reviewDate?: string;
+    tags?: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const id = randomUUID();
+  const row: Company = {
+    id,
+    ticker: normalizeTicker(input.ticker),
+    name: input.name.trim(),
+    exchange: input.exchange?.trim() || "NYSE/Nasdaq",
+    sector: input.sector?.trim() || "Unclassified",
+    industry: input.industry?.trim() || "Unclassified",
+    description: input.description?.trim() || "",
+    status: input.status?.trim() || "Watchlist",
+    thesisSummary: input.thesisSummary?.trim() || "",
+    bearCaseSummary: input.bearCaseSummary?.trim() || "",
+    baseCaseValue: numeric(input.baseCaseValue),
+    bullCaseValue: numeric(input.bullCaseValue),
+    bearCaseValue: numeric(input.bearCaseValue),
+    currentPrice: numeric(input.currentPrice),
+    reviewDate: input.reviewDate?.trim() || "",
+    tags: input.tags?.trim() || "",
+    createdAt: now,
+    updatedAt: now
+  };
+
+  db.insert(companies).values(row).run();
+  return row;
+}
+
+export function updateCompany(id: string, input: CompanyUpdateInput, db: AppDb = getDb()) {
+  const update: Partial<CompanyInsert> = {
+    ...input,
+    ticker: input.ticker ? normalizeTicker(input.ticker) : undefined,
+    baseCaseValue: numeric(input.baseCaseValue),
+    bullCaseValue: numeric(input.bullCaseValue),
+    bearCaseValue: numeric(input.bearCaseValue),
+    currentPrice: numeric(input.currentPrice),
+    updatedAt: timestamp()
+  };
+
+  for (const key of Object.keys(update) as Array<keyof CompanyInsert>) {
+    if (update[key] === undefined) delete update[key];
+  }
+
+  db.update(companies).set(update).where(eq(companies.id, id)).run();
+}
+
+export function listDocuments(filters?: { query?: string; type?: string; companyId?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const type = filters?.type?.trim() ?? "";
+  const companyId = filters?.companyId?.trim() ?? "";
+  return db
+    .select()
+    .from(documents)
+    .orderBy(desc(documents.createdAt))
+    .all()
+    .filter((document) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(document.title, query) ||
+        includesText(document.notes, query) ||
+        includesText(document.url, query) ||
+        includesText(document.filePath, query);
+      return (
+        matchesSearch &&
+        (type === "" || document.type === type) &&
+        (companyId === "" || document.companyId === companyId)
+      );
+    });
+}
+
+export function createDocument(
+  input: {
+    companyId: string;
+    type: string;
+    title: string;
+    filePath?: string;
+    url?: string;
+    notes?: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: ResearchDocument = {
+    id: randomUUID(),
+    companyId: input.companyId,
+    type: input.type,
+    title: input.title.trim(),
+    filePath: input.filePath?.trim() || "",
+    url: input.url?.trim() || "",
+    notes: input.notes?.trim() || "",
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(documents).values(row).run();
+  return row;
+}
+
+export function listPrompts(filters?: { query?: string; category?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const category = filters?.category?.trim() ?? "";
+  return db
+    .select()
+    .from(prompts)
+    .orderBy(asc(prompts.category), asc(prompts.name))
+    .all()
+    .filter((prompt) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(prompt.name, query) ||
+        includesText(prompt.description, query) ||
+        includesText(prompt.templateBody, query);
+      return matchesSearch && (category === "" || prompt.category === category);
+    });
+}
+
+export function getPromptByName(name: string, db: AppDb = getDb()) {
+  return db.select().from(prompts).where(eq(prompts.name, name)).get() ?? null;
+}
+
+export function createPrompt(
+  input: {
+    name: string;
+    description?: string;
+    category?: string;
+    templateBody: string;
+    variables?: string[] | string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: PromptTemplate = {
+    id: randomUUID(),
+    name: input.name.trim(),
+    description: input.description?.trim() || "",
+    category: input.category?.trim() || "Custom",
+    templateBody: input.templateBody.trim(),
+    variables: Array.isArray(input.variables)
+      ? JSON.stringify(input.variables)
+      : input.variables?.trim() || "[]",
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(prompts).values(row).run();
+  return row;
+}
+
+export function updatePrompt(id: string, input: Partial<typeof prompts.$inferInsert>, db: AppDb = getDb()) {
+  const update = {
+    ...input,
+    updatedAt: timestamp()
+  };
+  db.update(prompts).set(update).where(eq(prompts.id, id)).run();
+}
+
+export function listMemos(filters?: { query?: string; workflowType?: string; companyId?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const workflowType = filters?.workflowType?.trim() ?? "";
+  const companyId = filters?.companyId?.trim() ?? "";
+  return db
+    .select()
+    .from(memos)
+    .orderBy(desc(memos.updatedAt))
+    .all()
+    .filter((memo) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(memo.title, query) ||
+        includesText(memo.markdown, query) ||
+        includesText(memo.workflowType, query);
+      return (
+        matchesSearch &&
+        (workflowType === "" || memo.workflowType === workflowType) &&
+        (companyId === "" || memo.companyId === companyId)
+      );
+    });
+}
+
+export function getMemo(id: string, db: AppDb = getDb()) {
+  return db.select().from(memos).where(eq(memos.id, id)).get() ?? null;
+}
+
+export function getMemoSourceReferences(memoId: string, db: AppDb = getDb()): MemoSourceReference[] {
+  const sources = db.select().from(memoSources).where(eq(memoSources.memoId, memoId)).all();
+  const docs = db.select().from(documents).all();
+  return sources.map((source) => ({
+    ...source,
+    document: source.documentId ? docs.find((document) => document.id === source.documentId) ?? null : null
+  }));
+}
+
+export function createMemo(
+  input: {
+    companyId: string;
+    workflowType: string;
+    memoType: string;
+    title: string;
+    markdown: string;
+    sourceDocumentIds?: string[];
+    citation?: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const sourceDocumentIds = input.sourceDocumentIds?.filter(Boolean) ?? [];
+  const hasSources = sourceDocumentIds.length > 0 || Boolean(input.citation?.trim());
+  const row: Memo = {
+    id: randomUUID(),
+    companyId: input.companyId,
+    workflowType: input.workflowType,
+    memoType: input.memoType,
+    title: input.title.trim(),
+    markdown: input.markdown.trim(),
+    sourceWarning: hasSources ? 0 : 1,
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(memos).values(row).run();
+
+  if (sourceDocumentIds.length > 0) {
+    for (const documentId of sourceDocumentIds) {
+      db.insert(memoSources)
+        .values({
+          id: randomUUID(),
+          memoId: row.id,
+          documentId,
+          citation: input.citation?.trim() || "",
+          createdAt: now
+        })
+        .run();
+    }
+  } else if (input.citation?.trim()) {
+    db.insert(memoSources)
+      .values({
+        id: randomUUID(),
+        memoId: row.id,
+        documentId: null,
+        citation: input.citation.trim(),
+        createdAt: now
+      })
+      .run();
+  }
+
+  return row;
+}
+
+export function updateMemo(id: string, input: Partial<typeof memos.$inferInsert>, db: AppDb = getDb()) {
+  const update = {
+    ...input,
+    updatedAt: timestamp()
+  };
+  db.update(memos).set(update).where(eq(memos.id, id)).run();
+}
+
+export function listDecisionLogs(filters?: { query?: string; companyId?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const companyId = filters?.companyId?.trim() ?? "";
+  return db
+    .select()
+    .from(decisionLogs)
+    .orderBy(desc(decisionLogs.date), desc(decisionLogs.updatedAt))
+    .all()
+    .filter((decision) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(decision.thesis, query) ||
+        includesText(decision.variantPerception, query) ||
+        includesText(decision.mainRisks, query);
+      return matchesSearch && (companyId === "" || decision.companyId === companyId);
+    });
+}
+
+export function getDecisionLog(id: string, db: AppDb = getDb()) {
+  return db.select().from(decisionLogs).where(eq(decisionLogs.id, id)).get() ?? null;
+}
+
+export function createDecisionLog(
+  input: {
+    companyId: string;
+    date: string;
+    currentPrice?: number | string | null;
+    marketCap?: number | string | null;
+    positionStatus: string;
+    thesis: string;
+    whyNow: string;
+    variantPerception: string;
+    baseCaseValue?: number | string | null;
+    bearCaseValue?: number | string | null;
+    bullCaseValue?: number | string | null;
+    keyAssumptions: string;
+    mainRisks: string;
+    disconfirmingEvidence: string;
+    catalysts: string;
+    positionSizingLogic: string;
+    reviewDate: string;
+    changeMind: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: DecisionLog = {
+    id: randomUUID(),
+    companyId: input.companyId,
+    date: input.date,
+    currentPrice: numeric(input.currentPrice),
+    marketCap: numeric(input.marketCap),
+    positionStatus: input.positionStatus,
+    thesis: input.thesis.trim(),
+    whyNow: input.whyNow.trim(),
+    variantPerception: input.variantPerception.trim(),
+    baseCaseValue: numeric(input.baseCaseValue),
+    bearCaseValue: numeric(input.bearCaseValue),
+    bullCaseValue: numeric(input.bullCaseValue),
+    keyAssumptions: input.keyAssumptions.trim(),
+    mainRisks: input.mainRisks.trim(),
+    disconfirmingEvidence: input.disconfirmingEvidence.trim(),
+    catalysts: input.catalysts.trim(),
+    positionSizingLogic: input.positionSizingLogic.trim(),
+    reviewDate: input.reviewDate,
+    changeMind: input.changeMind.trim(),
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(decisionLogs).values(row).run();
+  return row;
+}
+
+export function listMonitorItems(filters?: { query?: string; thesisImpact?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const thesisImpact = filters?.thesisImpact?.trim() ?? "";
+  return db
+    .select()
+    .from(monitorItems)
+    .orderBy(desc(monitorItems.eventDate), desc(monitorItems.updatedAt))
+    .all()
+    .filter((item) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(item.ticker, query) ||
+        includesText(item.note, query) ||
+        includesText(item.itemType, query);
+      return matchesSearch && (thesisImpact === "" || item.thesisImpact === thesisImpact);
+    });
+}
+
+export function createMonitorItem(
+  input: {
+    companyId?: string | null;
+    ticker: string;
+    itemType: string;
+    note: string;
+    thesisImpact: string;
+    eventDate: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: MonitorItem = {
+    id: randomUUID(),
+    companyId: input.companyId || null,
+    ticker: normalizeTicker(input.ticker),
+    itemType: input.itemType.trim() || "Manual note",
+    note: input.note.trim(),
+    thesisImpact: input.thesisImpact,
+    eventDate: input.eventDate,
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(monitorItems).values(row).run();
+  return row;
+}
+
+export function listResearchQuestions(filters?: { status?: string; companyId?: string }, db: AppDb = getDb()) {
+  const status = filters?.status?.trim() ?? "";
+  const companyId = filters?.companyId?.trim() ?? "";
+  return db
+    .select()
+    .from(researchQuestions)
+    .orderBy(asc(researchQuestions.dueDate), desc(researchQuestions.createdAt))
+    .all()
+    .filter((question) => {
+      return (
+        (status === "" || question.status === status) &&
+        (companyId === "" || question.companyId === companyId)
+      );
+    });
+}
+
+export function createResearchQuestion(
+  input: {
+    companyId: string;
+    question: string;
+    status?: string;
+    dueDate?: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: ResearchQuestion = {
+    id: randomUUID(),
+    companyId: input.companyId,
+    question: input.question.trim(),
+    status: input.status?.trim() || "Open",
+    dueDate: input.dueDate?.trim() || "",
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(researchQuestions).values(row).run();
+  return row;
+}
+
+export function getCompanyBundle(id: string, db: AppDb = getDb()) {
+  const company = getCompany(id, db);
+  if (!company) return null;
+
+  return {
+    company,
+    documents: listDocuments({ companyId: id }, db),
+    memos: listMemos({ companyId: id }, db),
+    decisionLogs: listDecisionLogs({ companyId: id }, db),
+    questions: listResearchQuestions({ companyId: id }, db)
+  };
+}
+
+export function getDashboardData(db: AppDb = getDb()) {
+  const allCompanies = listCompanies({}, db);
+  const allMemos = listMemos({}, db);
+  return {
+    companies: allCompanies,
+    watchlist: allCompanies.filter((company) => company.status === "Watchlist"),
+    holdings: allCompanies.filter((company) => company.status === "Owned"),
+    upcomingReviews: allCompanies
+      .filter((company) => company.reviewDate)
+      .sort((a, b) => a.reviewDate.localeCompare(b.reviewDate))
+      .slice(0, 8),
+    openQuestions: listResearchQuestions({ status: "Open" }, db).slice(0, 8),
+    recentMemos: allMemos.slice(0, 8),
+    monitorItems: listMonitorItems({}, db).slice(0, 8)
+  };
+}
