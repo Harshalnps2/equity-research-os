@@ -6,10 +6,12 @@ import {
   createCompany,
   createDecisionLog,
   createDocument,
+  createEvidenceItem,
   createMemo,
   createMonitorItem,
   createPrompt,
   createResearchQuestion,
+  createThesisRecord,
   updateCompany,
   updateMemo,
   updatePrompt
@@ -199,5 +201,44 @@ export async function createResearchQuestionAction(formData: FormData) {
     dueDate: text(formData, "dueDate")
   });
   revalidatePath("/");
+  revalidatePath(`/companies/${companyId}`);
+}
+
+export async function createEvidenceItemAction(formData: FormData) {
+  const companyId = text(formData, "companyId");
+  createEvidenceItem({
+    companyId,
+    claim: text(formData, "claim"),
+    evidenceType: text(formData, "evidenceType"),
+    stance: text(formData, "stance"),
+    confidence: text(formData, "confidence"),
+    sourceDocumentId: text(formData, "sourceDocumentId") || null,
+    citation: text(formData, "citation"),
+    sourceUrl: text(formData, "sourceUrl"),
+    lastVerifiedDate: text(formData, "lastVerifiedDate"),
+    disprovesThesisIf: text(formData, "disprovesThesisIf"),
+    notes: text(formData, "notes")
+  });
+  revalidatePath("/");
+  revalidatePath("/evidence");
+  revalidatePath(`/companies/${companyId}`);
+}
+
+export async function createThesisRecordAction(formData: FormData) {
+  const companyId = text(formData, "companyId");
+  createThesisRecord({
+    companyId,
+    versionDate: text(formData, "versionDate"),
+    status: text(formData, "status"),
+    conviction: text(formData, "conviction"),
+    thesis: text(formData, "thesis"),
+    keyAssumptions: text(formData, "keyAssumptions"),
+    disconfirmingEvidence: text(formData, "disconfirmingEvidence"),
+    changeMind: text(formData, "changeMind"),
+    evidenceSummary: text(formData, "evidenceSummary"),
+    reviewDate: text(formData, "reviewDate")
+  });
+  revalidatePath("/");
+  revalidatePath("/thesis");
   revalidatePath(`/companies/${companyId}`);
 }

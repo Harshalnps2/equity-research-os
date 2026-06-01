@@ -41,11 +41,15 @@ Main tables:
 - `decision_logs`: dated research decisions with thesis, valuation, risks, catalysts, sizing logic, and change-my-mind criteria
 - `monitor_items`: manually entered news, filing, and price-move notes classified by thesis impact
 - `research_questions`: open or closed diligence questions by company
+- `evidence_items`: claim-level evidence with stance, confidence, source reference, last verified date, and falsification trigger
+- `thesis_records`: dated thesis versions with status, conviction, assumptions, disconfirming evidence, and change-my-mind criteria
 
 ## Workflow Overview
 
 - Dashboard: research queue, watchlist, owned names, review dates, open questions, recent memos, monitor items
 - Companies: add and edit company research records; attach documents, questions, memos, and decision logs
+- Evidence Ledger: track source-backed claims, supporting or contradictory evidence, confidence, and what would disprove the claim
+- Thesis Tracker: preserve dated thesis versions and show whether a thesis is intact, weakening, broken, or still needs work
 - Document Library: source metadata and notes without requiring document parsing
 - Prompt Library: default templates plus editable custom prompts
 - Research Workflows: snapshot, deep dive, earnings analysis, red team, and portfolio monitor memo scaffolds
@@ -76,6 +80,8 @@ Covered areas:
 - Valuation scenario calculations
 - Markdown exports
 - Prompt variable interpolation
+- Creating evidence records
+- Creating thesis records
 
 ## Limitations
 
@@ -95,3 +101,5 @@ Covered areas:
 - Versioned memo history
 - Portfolio review reminders
 - Auth or encryption for shared machines
+- Evidence-to-thesis quality scoring and required-source gates
+- Automatic filing and transcript diffs mapped back to evidence items

@@ -37,3 +37,13 @@ export const thesisImpactOptions = [
   "Major thesis impact",
   "Requires immediate review"
 ] as const;
+
+export const evidenceTypes = ["Fact", "Estimate", "Assumption", "Opinion"] as const;
+
+export const evidenceStances = ["Supports", "Contradicts", "Mixed", "Neutral"] as const;
+
+export const confidenceLevels = ["High", "Medium", "Low"] as const;
+
+export const thesisStatuses = ["Intact", "Weakening", "Broken", "Needs work"] as const;
+
+export const convictionLevels = ["High", "Medium", "Low", "Watch only"] as const;

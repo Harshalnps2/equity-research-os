@@ -1,11 +1,13 @@
 import type {
   Company,
   DecisionLog,
+  EvidenceItem,
   Memo,
   MemoSourceReference,
   PromptTemplate,
   ResearchDocument,
-  ResearchQuestion
+  ResearchQuestion,
+  ThesisRecord
 } from "./db/repository";
 
 function value(value: string | number | null | undefined) {
@@ -105,8 +107,10 @@ export function exportCompanyResearchPackMarkdown(input: {
   memos: Memo[];
   decisionLogs: DecisionLog[];
   questions: ResearchQuestion[];
+  evidenceItems?: EvidenceItem[];
+  thesisRecords?: ThesisRecord[];
 }) {
-  const { company, documents, memos, decisionLogs, questions } = input;
+  const { company, documents, memos, decisionLogs, questions, evidenceItems = [], thesisRecords = [] } = input;
   return [
     heading(1, `${company.ticker} Research Pack`),
     "",
@@ -140,6 +144,24 @@ export function exportCompanyResearchPackMarkdown(input: {
     "",
     heading(2, "Open Research Questions"),
     ...(questions.length ? questions.map((question) => `- [${question.status}] ${question.question}`) : ["- None"]),
+    "",
+    heading(2, "Evidence Ledger"),
+    ...(evidenceItems.length
+      ? evidenceItems.map(
+          (item) =>
+            `- [${item.stance} / ${item.confidence}] ${item.claim} Source: ${
+              item.citation || item.sourceUrl || "Needs source"
+            }. Falsifier: ${item.disprovesThesisIf}`
+        )
+      : ["- None"]),
+    "",
+    heading(2, "Thesis History"),
+    ...(thesisRecords.length
+      ? thesisRecords.map(
+          (record) =>
+            `- ${record.versionDate} [${record.status} / ${record.conviction}] ${record.thesis} Change mind: ${record.changeMind}`
+        )
+      : ["- None"]),
     "",
     heading(2, "Memos"),
     ...(memos.length ? memos.map((memo) => `- ${memo.workflowType}: ${memo.title}`) : ["- None"]),

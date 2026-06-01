@@ -35,12 +35,14 @@ export default async function DashboardPage() {
       />
       <Disclaimer />
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         {[
           ["Companies", data.companies.length],
           ["Watchlist", data.watchlist.length],
           ["Owned", data.holdings.length],
-          ["Open questions", data.openQuestions.length]
+          ["Open questions", data.openQuestions.length],
+          ["Evidence gaps", data.unsupportedEvidence.length],
+          ["Weak theses", data.weakeningTheses.length]
         ].map(([label, count]) => (
           <div key={label} className="rounded-md border border-line bg-white p-4 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-normal text-slate-500">{label}</p>
@@ -174,6 +176,54 @@ export default async function DashboardPage() {
               );
             })}
             {data.recentMemos.length === 0 ? <EmptyState text="No memos yet." /> : null}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Panel title="Evidence Discipline">
+          <div className="space-y-3">
+            {data.evidenceItems.map((item) => {
+              const company = getCompany(item.companyId);
+              return (
+                <div key={item.id} className="rounded-md border border-line bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">{company?.ticker ?? "Unknown"}</p>
+                    <Badge tone={item.stance === "Contradicts" ? "red" : item.stance === "Supports" ? "green" : "slate"}>
+                      {item.stance}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 text-sm">{item.claim}</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {item.confidence} confidence / Verified {item.lastVerifiedDate || "not set"}
+                  </p>
+                </div>
+              );
+            })}
+            {data.evidenceItems.length === 0 ? <EmptyState text="No evidence records yet." /> : null}
+          </div>
+        </Panel>
+
+        <Panel title="Thesis Tracker">
+          <div className="space-y-3">
+            {data.latestTheses.map((record) => {
+              const company = getCompany(record.companyId);
+              return (
+                <div key={record.id} className="rounded-md border border-line bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">{company?.ticker ?? "Unknown"}</p>
+                    <Badge tone={record.status === "Intact" ? "green" : record.status === "Broken" ? "red" : "amber"}>
+                      {record.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 text-sm">{record.thesis}</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {record.conviction} conviction / Review {record.reviewDate || "not set"}
+                  </p>
+                </div>
+              );
+            })}
+            {data.latestTheses.length === 0 ? <EmptyState text="No thesis records yet." /> : null}
           </div>
         </Panel>
       </div>

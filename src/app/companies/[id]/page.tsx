@@ -4,14 +4,26 @@ import { FileDown, Plus, Save } from "lucide-react";
 import {
   createDecisionLogAction,
   createDocumentAction,
+  createEvidenceItemAction,
   createMemoAction,
   createResearchQuestionAction,
+  createThesisRecordAction,
   updateCompanyAction
 } from "@/lib/actions";
 import { getCompanyBundle } from "@/lib/db/repository";
 import { seedDatabase } from "@/lib/db/seed";
-import { companyStatuses, documentTypes, memoTypes, workflowTypes } from "@/lib/options";
-import { Field, PageHeader, Panel, SecondaryLink, SelectInput, SubmitButton, TextArea, TextInput } from "@/components/ui";
+import {
+  companyStatuses,
+  confidenceLevels,
+  convictionLevels,
+  documentTypes,
+  evidenceStances,
+  evidenceTypes,
+  memoTypes,
+  thesisStatuses,
+  workflowTypes
+} from "@/lib/options";
+import { Badge, Field, PageHeader, Panel, SecondaryLink, SelectInput, SubmitButton, TextArea, TextInput } from "@/components/ui";
 
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   seedDatabase();
@@ -20,7 +32,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
 
   if (!bundle) notFound();
 
-  const { company, documents, memos, decisionLogs, questions } = bundle;
+  const { company, documents, memos, decisionLogs, questions, evidenceItems, thesisRecords, latestThesis } = bundle;
 
   return (
     <div className="space-y-5">
@@ -194,6 +206,193 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                 </p>
               </div>
             ))}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Panel
+          title="Evidence Ledger"
+          description="Attach claim-level evidence, confidence, verification date, and falsification triggers."
+        >
+          <form action={createEvidenceItemAction} className="mb-4 grid gap-3">
+            <input type="hidden" name="companyId" value={company.id} />
+            <Field label="Claim">
+              <TextArea name="claim" placeholder="Specific claim this evidence supports or challenges." required />
+            </Field>
+            <div className="grid gap-3 md:grid-cols-3">
+              <Field label="Type">
+                <SelectInput name="evidenceType">
+                  {evidenceTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Stance">
+                <SelectInput name="stance">
+                  {evidenceStances.map((stance) => (
+                    <option key={stance} value={stance}>
+                      {stance}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Confidence">
+                <SelectInput name="confidence" defaultValue="Medium">
+                  {confidenceLevels.map((confidence) => (
+                    <option key={confidence} value={confidence}>
+                      {confidence}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+            </div>
+            <Field label="Source document">
+              <SelectInput name="sourceDocumentId">
+                <option value="">No document linked</option>
+                {documents.map((document) => (
+                  <option key={document.id} value={document.id}>
+                    {document.type}: {document.title}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Citation">
+                <TextInput name="citation" placeholder="2024 10-K, p. 37" />
+              </Field>
+              <Field label="Last verified">
+                <TextInput name="lastVerifiedDate" type="date" />
+              </Field>
+            </div>
+            <Field label="Source URL">
+              <TextInput name="sourceUrl" placeholder="https://..." />
+            </Field>
+            <Field label="Disproves thesis if">
+              <TextArea name="disprovesThesisIf" required />
+            </Field>
+            <Field label="Notes">
+              <TextArea name="notes" />
+            </Field>
+            <SubmitButton>Add evidence</SubmitButton>
+          </form>
+
+          <div className="overflow-x-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Claim</th>
+                  <th>Stance</th>
+                  <th>Confidence</th>
+                  <th>Verified</th>
+                </tr>
+              </thead>
+              <tbody>
+                {evidenceItems.map((item) => (
+                  <tr key={item.id}>
+                    <td className="max-w-md">{item.claim}</td>
+                    <td>
+                      <Badge tone={item.stance === "Contradicts" ? "red" : item.stance === "Supports" ? "green" : "slate"}>
+                        {item.stance}
+                      </Badge>
+                    </td>
+                    <td>{item.confidence}</td>
+                    <td>{item.lastVerifiedDate || "Not set"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Thesis Tracker"
+          description="Create dated thesis versions so changes are visible and reviewable."
+        >
+          {latestThesis ? (
+            <div className="mb-4 rounded-md border border-line bg-slate-50 p-3 text-sm">
+              <div className="mb-2 flex flex-wrap gap-2">
+                <Badge tone={latestThesis.status === "Intact" ? "green" : latestThesis.status === "Broken" ? "red" : "amber"}>
+                  {latestThesis.status}
+                </Badge>
+                <Badge>{latestThesis.conviction}</Badge>
+                <span className="rounded bg-white px-2 py-1 text-xs font-semibold text-slate-700">
+                  {latestThesis.versionDate}
+                </span>
+              </div>
+              <p>{latestThesis.thesis}</p>
+              <p className="mt-2 text-xs text-slate-500">Change my mind: {latestThesis.changeMind}</p>
+            </div>
+          ) : null}
+          <form action={createThesisRecordAction} className="mb-4 grid gap-3">
+            <input type="hidden" name="companyId" value={company.id} />
+            <div className="grid gap-3 md:grid-cols-3">
+              <Field label="Version date">
+                <TextInput name="versionDate" type="date" required />
+              </Field>
+              <Field label="Status">
+                <SelectInput name="status" defaultValue="Needs work">
+                  {thesisStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Conviction">
+                <SelectInput name="conviction" defaultValue="Watch only">
+                  {convictionLevels.map((conviction) => (
+                    <option key={conviction} value={conviction}>
+                      {conviction}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+            </div>
+            <Field label="Thesis">
+              <TextArea name="thesis" defaultValue={company.thesisSummary} required />
+            </Field>
+            <Field label="Key assumptions">
+              <TextArea name="keyAssumptions" required />
+            </Field>
+            <Field label="Disconfirming evidence">
+              <TextArea name="disconfirmingEvidence" defaultValue={company.bearCaseSummary} required />
+            </Field>
+            <Field label="Evidence summary">
+              <TextArea name="evidenceSummary" required />
+            </Field>
+            <Field label="What would make me change my mind">
+              <TextArea name="changeMind" required />
+            </Field>
+            <Field label="Review date">
+              <TextInput name="reviewDate" type="date" defaultValue={company.reviewDate} />
+            </Field>
+            <SubmitButton>Add thesis version</SubmitButton>
+          </form>
+
+          <div className="overflow-x-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Conviction</th>
+                  <th>Review</th>
+                </tr>
+              </thead>
+              <tbody>
+                {thesisRecords.map((record) => (
+                  <tr key={record.id}>
+                    <td>{record.versionDate}</td>
+                    <td>{record.status}</td>
+                    <td>{record.conviction}</td>
+                    <td>{record.reviewDate || "Not set"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Panel>
       </div>

@@ -129,11 +129,50 @@ export function initializeDatabase(sqlite: Database.Database) {
       FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS evidence_items (
+      id TEXT PRIMARY KEY,
+      company_id TEXT NOT NULL,
+      claim TEXT NOT NULL,
+      evidence_type TEXT NOT NULL,
+      stance TEXT NOT NULL,
+      confidence TEXT NOT NULL,
+      source_document_id TEXT,
+      citation TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      last_verified_date TEXT NOT NULL,
+      disproves_thesis_if TEXT NOT NULL,
+      notes TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
+      FOREIGN KEY (source_document_id) REFERENCES documents(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS thesis_records (
+      id TEXT PRIMARY KEY,
+      company_id TEXT NOT NULL,
+      version_date TEXT NOT NULL,
+      status TEXT NOT NULL,
+      conviction TEXT NOT NULL,
+      thesis TEXT NOT NULL,
+      key_assumptions TEXT NOT NULL,
+      disconfirming_evidence TEXT NOT NULL,
+      change_mind TEXT NOT NULL,
+      evidence_summary TEXT NOT NULL,
+      review_date TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_companies_ticker ON companies(ticker);
     CREATE INDEX IF NOT EXISTS idx_documents_company ON documents(company_id);
     CREATE INDEX IF NOT EXISTS idx_memos_company ON memos(company_id);
     CREATE INDEX IF NOT EXISTS idx_decisions_company ON decision_logs(company_id);
     CREATE INDEX IF NOT EXISTS idx_questions_company ON research_questions(company_id);
+    CREATE INDEX IF NOT EXISTS idx_evidence_company ON evidence_items(company_id);
+    CREATE INDEX IF NOT EXISTS idx_evidence_document ON evidence_items(source_document_id);
+    CREATE INDEX IF NOT EXISTS idx_thesis_company ON thesis_records(company_id);
   `);
 }
 

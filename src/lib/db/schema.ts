@@ -109,3 +109,36 @@ export const researchQuestions = sqliteTable("research_questions", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull()
 });
+
+export const evidenceItems = sqliteTable("evidence_items", {
+  id: text("id").primaryKey(),
+  companyId: text("company_id").notNull(),
+  claim: text("claim").notNull(),
+  evidenceType: text("evidence_type").notNull(),
+  stance: text("stance").notNull(),
+  confidence: text("confidence").notNull(),
+  sourceDocumentId: text("source_document_id"),
+  citation: text("citation").notNull(),
+  sourceUrl: text("source_url").notNull(),
+  lastVerifiedDate: text("last_verified_date").notNull(),
+  disprovesThesisIf: text("disproves_thesis_if").notNull(),
+  notes: text("notes").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull()
+});
+
+export const thesisRecords = sqliteTable("thesis_records", {
+  id: text("id").primaryKey(),
+  companyId: text("company_id").notNull(),
+  versionDate: text("version_date").notNull(),
+  status: text("status").notNull(),
+  conviction: text("conviction").notNull(),
+  thesis: text("thesis").notNull(),
+  keyAssumptions: text("key_assumptions").notNull(),
+  disconfirmingEvidence: text("disconfirming_evidence").notNull(),
+  changeMind: text("change_mind").notNull(),
+  evidenceSummary: text("evidence_summary").notNull(),
+  reviewDate: text("review_date").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull()
+});

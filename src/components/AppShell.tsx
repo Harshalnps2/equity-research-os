@@ -6,15 +6,19 @@ import {
   Building2,
   ClipboardList,
   FileText,
+  FileSearch,
   Gauge,
   Library,
   NotebookTabs,
-  ScrollText
+  ScrollText,
+  Target
 } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: Gauge },
   { href: "/companies", label: "Companies", icon: Building2 },
+  { href: "/evidence", label: "Evidence", icon: FileSearch },
+  { href: "/thesis", label: "Thesis", icon: Target },
   { href: "/documents", label: "Documents", icon: Library },
   { href: "/prompts", label: "Prompts", icon: BookOpenText },
   { href: "/workflows", label: "Workflows", icon: ClipboardList },

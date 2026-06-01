@@ -5,11 +5,13 @@ import {
   companies,
   decisionLogs,
   documents,
+  evidenceItems,
   memoSources,
   memos,
   monitorItems,
   prompts,
-  researchQuestions
+  researchQuestions,
+  thesisRecords
 } from "./schema";
 
 export type Company = typeof companies.$inferSelect;
@@ -21,6 +23,8 @@ export type MemoSource = typeof memoSources.$inferSelect;
 export type DecisionLog = typeof decisionLogs.$inferSelect;
 export type MonitorItem = typeof monitorItems.$inferSelect;
 export type ResearchQuestion = typeof researchQuestions.$inferSelect;
+export type EvidenceItem = typeof evidenceItems.$inferSelect;
+export type ThesisRecord = typeof thesisRecords.$inferSelect;
 
 type CompanyUpdateInput = Partial<Omit<Company, "createdAt" | "updatedAt">> & {
   baseCaseValue?: number | string | null;
@@ -31,6 +35,15 @@ type CompanyUpdateInput = Partial<Omit<Company, "createdAt" | "updatedAt">> & {
 
 export type MemoSourceReference = MemoSource & {
   document: ResearchDocument | null;
+};
+
+export type EvidenceReference = EvidenceItem & {
+  company: Company | null;
+  document: ResearchDocument | null;
+};
+
+export type ThesisReference = ThesisRecord & {
+  company: Company | null;
 };
 
 function timestamp() {
@@ -509,6 +522,170 @@ export function createResearchQuestion(
   return row;
 }
 
+export function listEvidenceItems(
+  filters?: { query?: string; companyId?: string; stance?: string; confidence?: string },
+  db: AppDb = getDb()
+) {
+  const query = filters?.query?.trim() ?? "";
+  const companyId = filters?.companyId?.trim() ?? "";
+  const stance = filters?.stance?.trim() ?? "";
+  const confidence = filters?.confidence?.trim() ?? "";
+  return db
+    .select()
+    .from(evidenceItems)
+    .orderBy(desc(evidenceItems.lastVerifiedDate), desc(evidenceItems.updatedAt))
+    .all()
+    .filter((item) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(item.claim, query) ||
+        includesText(item.citation, query) ||
+        includesText(item.sourceUrl, query) ||
+        includesText(item.disprovesThesisIf, query) ||
+        includesText(item.notes, query);
+      return (
+        matchesSearch &&
+        (companyId === "" || item.companyId === companyId) &&
+        (stance === "" || item.stance === stance) &&
+        (confidence === "" || item.confidence === confidence)
+      );
+    });
+}
+
+export function listEvidenceReferences(
+  filters?: { query?: string; companyId?: string; stance?: string; confidence?: string },
+  db: AppDb = getDb()
+): EvidenceReference[] {
+  const rows = listEvidenceItems(filters, db);
+  const allCompanies = listCompanies({}, db);
+  const allDocuments = listDocuments({}, db);
+  return rows.map((item) => ({
+    ...item,
+    company: allCompanies.find((company) => company.id === item.companyId) ?? null,
+    document: item.sourceDocumentId
+      ? allDocuments.find((document) => document.id === item.sourceDocumentId) ?? null
+      : null
+  }));
+}
+
+export function createEvidenceItem(
+  input: {
+    companyId: string;
+    claim: string;
+    evidenceType: string;
+    stance: string;
+    confidence: string;
+    sourceDocumentId?: string | null;
+    citation?: string;
+    sourceUrl?: string;
+    lastVerifiedDate?: string;
+    disprovesThesisIf: string;
+    notes?: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: EvidenceItem = {
+    id: randomUUID(),
+    companyId: input.companyId,
+    claim: input.claim.trim(),
+    evidenceType: input.evidenceType,
+    stance: input.stance,
+    confidence: input.confidence,
+    sourceDocumentId: input.sourceDocumentId || null,
+    citation: input.citation?.trim() || "",
+    sourceUrl: input.sourceUrl?.trim() || "",
+    lastVerifiedDate: input.lastVerifiedDate?.trim() || "",
+    disprovesThesisIf: input.disprovesThesisIf.trim(),
+    notes: input.notes?.trim() || "",
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(evidenceItems).values(row).run();
+  return row;
+}
+
+export function listThesisRecords(
+  filters?: { query?: string; companyId?: string; status?: string; conviction?: string },
+  db: AppDb = getDb()
+) {
+  const query = filters?.query?.trim() ?? "";
+  const companyId = filters?.companyId?.trim() ?? "";
+  const status = filters?.status?.trim() ?? "";
+  const conviction = filters?.conviction?.trim() ?? "";
+  return db
+    .select()
+    .from(thesisRecords)
+    .orderBy(desc(thesisRecords.versionDate), desc(thesisRecords.updatedAt))
+    .all()
+    .filter((record) => {
+      const matchesSearch =
+        query === "" ||
+        includesText(record.thesis, query) ||
+        includesText(record.keyAssumptions, query) ||
+        includesText(record.disconfirmingEvidence, query) ||
+        includesText(record.changeMind, query) ||
+        includesText(record.evidenceSummary, query);
+      return (
+        matchesSearch &&
+        (companyId === "" || record.companyId === companyId) &&
+        (status === "" || record.status === status) &&
+        (conviction === "" || record.conviction === conviction)
+      );
+    });
+}
+
+export function listThesisReferences(
+  filters?: { query?: string; companyId?: string; status?: string; conviction?: string },
+  db: AppDb = getDb()
+): ThesisReference[] {
+  const rows = listThesisRecords(filters, db);
+  const allCompanies = listCompanies({}, db);
+  return rows.map((record) => ({
+    ...record,
+    company: allCompanies.find((company) => company.id === record.companyId) ?? null
+  }));
+}
+
+export function getLatestThesisRecord(companyId: string, db: AppDb = getDb()) {
+  return listThesisRecords({ companyId }, db)[0] ?? null;
+}
+
+export function createThesisRecord(
+  input: {
+    companyId: string;
+    versionDate: string;
+    status: string;
+    conviction: string;
+    thesis: string;
+    keyAssumptions: string;
+    disconfirmingEvidence: string;
+    changeMind: string;
+    evidenceSummary: string;
+    reviewDate?: string;
+  },
+  db: AppDb = getDb()
+) {
+  const now = timestamp();
+  const row: ThesisRecord = {
+    id: randomUUID(),
+    companyId: input.companyId,
+    versionDate: input.versionDate,
+    status: input.status,
+    conviction: input.conviction,
+    thesis: input.thesis.trim(),
+    keyAssumptions: input.keyAssumptions.trim(),
+    disconfirmingEvidence: input.disconfirmingEvidence.trim(),
+    changeMind: input.changeMind.trim(),
+    evidenceSummary: input.evidenceSummary.trim(),
+    reviewDate: input.reviewDate?.trim() || "",
+    createdAt: now,
+    updatedAt: now
+  };
+  db.insert(thesisRecords).values(row).run();
+  return row;
+}
+
 export function getCompanyBundle(id: string, db: AppDb = getDb()) {
   const company = getCompany(id, db);
   if (!company) return null;
@@ -518,13 +695,20 @@ export function getCompanyBundle(id: string, db: AppDb = getDb()) {
     documents: listDocuments({ companyId: id }, db),
     memos: listMemos({ companyId: id }, db),
     decisionLogs: listDecisionLogs({ companyId: id }, db),
-    questions: listResearchQuestions({ companyId: id }, db)
+    questions: listResearchQuestions({ companyId: id }, db),
+    evidenceItems: listEvidenceItems({ companyId: id }, db),
+    thesisRecords: listThesisRecords({ companyId: id }, db),
+    latestThesis: getLatestThesisRecord(id, db)
   };
 }
 
 export function getDashboardData(db: AppDb = getDb()) {
   const allCompanies = listCompanies({}, db);
   const allMemos = listMemos({}, db);
+  const allEvidence = listEvidenceItems({}, db);
+  const latestTheses = allCompanies
+    .map((company) => getLatestThesisRecord(company.id, db))
+    .filter((record): record is ThesisRecord => Boolean(record));
   return {
     companies: allCompanies,
     watchlist: allCompanies.filter((company) => company.status === "Watchlist"),
@@ -535,6 +719,12 @@ export function getDashboardData(db: AppDb = getDb()) {
       .slice(0, 8),
     openQuestions: listResearchQuestions({ status: "Open" }, db).slice(0, 8),
     recentMemos: allMemos.slice(0, 8),
-    monitorItems: listMonitorItems({}, db).slice(0, 8)
+    monitorItems: listMonitorItems({}, db).slice(0, 8),
+    evidenceItems: allEvidence.slice(0, 8),
+    unsupportedEvidence: allEvidence.filter(
+      (item) => !item.sourceDocumentId && !item.citation.trim() && !item.sourceUrl.trim()
+    ),
+    latestTheses,
+    weakeningTheses: latestTheses.filter((record) => record.status === "Weakening" || record.status === "Broken")
   };
 }
