@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, like, or, sql } from "drizzle-orm";
 import { getDb, type AppDb } from "./client";
 import {
   companies,
@@ -8,11 +8,14 @@ import {
   evidenceItems,
   memoSources,
   memos,
+  mfSchemes,
+  mfWatchlist,
   monitorItems,
   prompts,
   researchQuestions,
   thesisRecords
 } from "./schema";
+import type { ParsedScheme } from "../markets/amfi";
 
 export type Company = typeof companies.$inferSelect;
 export type CompanyInsert = typeof companies.$inferInsert;
@@ -25,6 +28,12 @@ export type MonitorItem = typeof monitorItems.$inferSelect;
 export type ResearchQuestion = typeof researchQuestions.$inferSelect;
 export type EvidenceItem = typeof evidenceItems.$inferSelect;
 export type ThesisRecord = typeof thesisRecords.$inferSelect;
+export type MfScheme = typeof mfSchemes.$inferSelect;
+export type MfWatchlistEntry = typeof mfWatchlist.$inferSelect;
+
+export type MfWatchlistReference = MfWatchlistEntry & {
+  scheme: MfScheme | null;
+};
 
 type CompanyUpdateInput = Partial<Omit<Company, "createdAt" | "updatedAt">> & {
   baseCaseValue?: number | string | null;
@@ -684,6 +693,147 @@ export function createThesisRecord(
   };
   db.insert(thesisRecords).values(row).run();
   return row;
+}
+
+export function upsertMfSchemes(schemes: ParsedScheme[], db: AppDb = getDb()) {
+  const now = timestamp();
+  db.transaction((tx) => {
+    for (const scheme of schemes) {
+      const values = {
+        schemeCode: scheme.schemeCode,
+        schemeName: scheme.schemeName,
+        isinGrowth: scheme.isinGrowth,
+        isinDivReinvest: scheme.isinDivReinvest,
+        category: scheme.category,
+        amc: scheme.amc,
+        nav: scheme.nav,
+        navDate: scheme.navDate,
+        updatedAt: now
+      };
+      tx.insert(mfSchemes)
+        .values(values)
+        .onConflictDoUpdate({
+          target: mfSchemes.schemeCode,
+          set: {
+            schemeName: values.schemeName,
+            isinGrowth: values.isinGrowth,
+            isinDivReinvest: values.isinDivReinvest,
+            category: values.category,
+            amc: values.amc,
+            nav: values.nav,
+            navDate: values.navDate,
+            updatedAt: values.updatedAt
+          }
+        })
+        .run();
+    }
+  });
+  return schemes.length;
+}
+
+export function listMfSchemes(
+  filters?: { query?: string; category?: string; amc?: string; limit?: number },
+  db: AppDb = getDb()
+) {
+  const query = filters?.query?.trim() ?? "";
+  const category = filters?.category?.trim() ?? "";
+  const amc = filters?.amc?.trim() ?? "";
+  const limit = filters?.limit ?? 100;
+
+  const conditions = [];
+  if (query !== "") {
+    const term = `%${query}%`;
+    conditions.push(or(like(mfSchemes.schemeName, term), like(mfSchemes.schemeCode, term)));
+  }
+  if (category !== "") conditions.push(eq(mfSchemes.category, category));
+  if (amc !== "") conditions.push(eq(mfSchemes.amc, amc));
+
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+  return db
+    .select()
+    .from(mfSchemes)
+    .where(where)
+    .orderBy(asc(mfSchemes.schemeName))
+    .limit(limit)
+    .all();
+}
+
+export function countMfSchemes(filters?: { query?: string; category?: string; amc?: string }, db: AppDb = getDb()) {
+  const query = filters?.query?.trim() ?? "";
+  const category = filters?.category?.trim() ?? "";
+  const amc = filters?.amc?.trim() ?? "";
+
+  const conditions = [];
+  if (query !== "") {
+    const term = `%${query}%`;
+    conditions.push(or(like(mfSchemes.schemeName, term), like(mfSchemes.schemeCode, term)));
+  }
+  if (category !== "") conditions.push(eq(mfSchemes.category, category));
+  if (amc !== "") conditions.push(eq(mfSchemes.amc, amc));
+
+  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const row = db.select({ value: sql<number>`count(*)` }).from(mfSchemes).where(where).get();
+  return row?.value ?? 0;
+}
+
+export function getMfScheme(schemeCode: string, db: AppDb = getDb()) {
+  return db.select().from(mfSchemes).where(eq(mfSchemes.schemeCode, schemeCode)).get() ?? null;
+}
+
+export function getMfMeta(db: AppDb = getDb()) {
+  const total = db.select({ value: sql<number>`count(*)` }).from(mfSchemes).get()?.value ?? 0;
+  const latest = db
+    .select({ navDate: mfSchemes.navDate, updatedAt: mfSchemes.updatedAt })
+    .from(mfSchemes)
+    .orderBy(desc(mfSchemes.updatedAt))
+    .limit(1)
+    .get();
+  return {
+    total,
+    navDate: latest?.navDate ?? null,
+    lastRefreshed: latest?.updatedAt ?? null
+  };
+}
+
+export function listMfCategories(db: AppDb = getDb()) {
+  return db
+    .selectDistinct({ category: mfSchemes.category })
+    .from(mfSchemes)
+    .orderBy(asc(mfSchemes.category))
+    .all()
+    .map((row) => row.category)
+    .filter(Boolean);
+}
+
+export function listMfWatchlist(db: AppDb = getDb()): MfWatchlistReference[] {
+  const entries = db.select().from(mfWatchlist).orderBy(desc(mfWatchlist.createdAt)).all();
+  return entries.map((entry) => ({
+    ...entry,
+    scheme: getMfScheme(entry.schemeCode, db)
+  }));
+}
+
+export function isFundWatchlisted(schemeCode: string, db: AppDb = getDb()) {
+  return Boolean(db.select().from(mfWatchlist).where(eq(mfWatchlist.schemeCode, schemeCode)).get());
+}
+
+export function addFundToWatchlist(input: { schemeCode: string; notes?: string }, db: AppDb = getDb()) {
+  const schemeCode = input.schemeCode.trim();
+  if (!schemeCode) return null;
+  if (isFundWatchlisted(schemeCode, db)) return null;
+  const row: MfWatchlistEntry = {
+    id: randomUUID(),
+    schemeCode,
+    notes: input.notes?.trim() || "",
+    createdAt: timestamp()
+  };
+  db.insert(mfWatchlist).values(row).run();
+  return row;
+}
+
+export function removeFundFromWatchlist(schemeCode: string, db: AppDb = getDb()) {
+  db.delete(mfWatchlist).where(eq(mfWatchlist.schemeCode, schemeCode.trim())).run();
 }
 
 export function getCompanyBundle(id: string, db: AppDb = getDb()) {

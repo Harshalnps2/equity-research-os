@@ -127,6 +127,25 @@ export const evidenceItems = sqliteTable("evidence_items", {
   updatedAt: text("updated_at").notNull()
 });
 
+export const mfSchemes = sqliteTable("mf_schemes", {
+  schemeCode: text("scheme_code").primaryKey(),
+  schemeName: text("scheme_name").notNull(),
+  isinGrowth: text("isin_growth").notNull(),
+  isinDivReinvest: text("isin_div_reinvest").notNull(),
+  category: text("category").notNull(),
+  amc: text("amc").notNull(),
+  nav: real("nav"),
+  navDate: text("nav_date").notNull(),
+  updatedAt: text("updated_at").notNull()
+});
+
+export const mfWatchlist = sqliteTable("mf_watchlist", {
+  id: text("id").primaryKey(),
+  schemeCode: text("scheme_code").notNull(),
+  notes: text("notes").notNull(),
+  createdAt: text("created_at").notNull()
+});
+
 export const thesisRecords = sqliteTable("thesis_records", {
   id: text("id").primaryKey(),
   companyId: text("company_id").notNull(),

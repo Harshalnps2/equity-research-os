@@ -8,6 +8,7 @@ import {
   FileText,
   FileSearch,
   Gauge,
+  Landmark,
   Library,
   NotebookTabs,
   ScrollText,
@@ -17,6 +18,7 @@ import {
 const navItems = [
   { href: "/", label: "Dashboard", icon: Gauge },
   { href: "/companies", label: "Companies", icon: Building2 },
+  { href: "/funds", label: "Funds (India)", icon: Landmark },
   { href: "/evidence", label: "Evidence", icon: FileSearch },
   { href: "/thesis", label: "Thesis", icon: Target },
   { href: "/documents", label: "Documents", icon: Library },
