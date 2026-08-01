@@ -35,7 +35,7 @@ Verified reachable from this environment:
 - [x] 3. Repository + actions
 - [x] 4. Prompt seed
 - [x] 5. UI pages + nav
-- [ ] 6. End-to-end test (in progress)
+- [x] 6. End-to-end test (loaded 14,222 schemes, searched, viewed detail + returns, generated ChatGPT prompt, tracked fund)
 
 ## Executor's Feedback or Assistance Requests
 
