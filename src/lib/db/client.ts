@@ -165,6 +165,25 @@ export function initializeDatabase(sqlite: Database.Database) {
       FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS mf_schemes (
+      scheme_code TEXT PRIMARY KEY,
+      scheme_name TEXT NOT NULL,
+      isin_growth TEXT NOT NULL,
+      isin_div_reinvest TEXT NOT NULL,
+      category TEXT NOT NULL,
+      amc TEXT NOT NULL,
+      nav REAL,
+      nav_date TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS mf_watchlist (
+      id TEXT PRIMARY KEY,
+      scheme_code TEXT NOT NULL,
+      notes TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_companies_ticker ON companies(ticker);
     CREATE INDEX IF NOT EXISTS idx_documents_company ON documents(company_id);
     CREATE INDEX IF NOT EXISTS idx_memos_company ON memos(company_id);
@@ -173,6 +192,9 @@ export function initializeDatabase(sqlite: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_evidence_company ON evidence_items(company_id);
     CREATE INDEX IF NOT EXISTS idx_evidence_document ON evidence_items(source_document_id);
     CREATE INDEX IF NOT EXISTS idx_thesis_company ON thesis_records(company_id);
+    CREATE INDEX IF NOT EXISTS idx_mf_schemes_name ON mf_schemes(scheme_name);
+    CREATE INDEX IF NOT EXISTS idx_mf_schemes_amc ON mf_schemes(amc);
+    CREATE INDEX IF NOT EXISTS idx_mf_watchlist_code ON mf_watchlist(scheme_code);
   `);
 }
 

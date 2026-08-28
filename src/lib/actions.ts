@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  addFundToWatchlist,
   createCompany,
   createDecisionLog,
   createDocument,
@@ -12,10 +13,13 @@ import {
   createPrompt,
   createResearchQuestion,
   createThesisRecord,
+  removeFundFromWatchlist,
   updateCompany,
   updateMemo,
-  updatePrompt
+  updatePrompt,
+  upsertMfSchemes
 } from "./db/repository";
+import { fetchNavAll } from "./markets/amfi";
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -222,6 +226,28 @@ export async function createEvidenceItemAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/evidence");
   revalidatePath(`/companies/${companyId}`);
+}
+
+export async function refreshMfSchemesAction() {
+  const schemes = await fetchNavAll();
+  upsertMfSchemes(schemes);
+  revalidatePath("/funds");
+}
+
+export async function addFundToWatchlistAction(formData: FormData) {
+  addFundToWatchlist({
+    schemeCode: text(formData, "schemeCode"),
+    notes: text(formData, "notes")
+  });
+  revalidatePath("/funds");
+  revalidatePath(`/funds/${text(formData, "schemeCode")}`);
+}
+
+export async function removeFundFromWatchlistAction(formData: FormData) {
+  const schemeCode = text(formData, "schemeCode");
+  removeFundFromWatchlist(schemeCode);
+  revalidatePath("/funds");
+  revalidatePath(`/funds/${schemeCode}`);
 }
 
 export async function createThesisRecordAction(formData: FormData) {

@@ -216,6 +216,34 @@ Thesis:
 Prioritize questions that would reveal unit economics, competitive durability, capital allocation discipline, accounting quality, cyclicality, and risks that management might prefer not to emphasize.`
   },
   {
+    name: "Indian Mutual Fund Analysis",
+    description: "Evaluate an Indian mutual fund scheme from NAV and returns data.",
+    category: "Mutual Funds",
+    variables: ["schemeName", "amc", "category", "nav", "navDate", "returns"],
+    templateBody: `You are my mutual fund research assistant for Indian mutual funds. Analyze the scheme below using the data provided and your general knowledge, but never invent specific figures that are not given.
+
+Scheme: {{schemeName}}
+Fund house (AMC): {{amc}}
+Category: {{category}}
+Latest NAV: {{nav}} (as of {{navDate}})
+
+Trailing returns:
+{{returns}}
+
+Produce:
+1. Plain-language description of what this scheme invests in and its risk profile.
+2. Interpretation of the trailing returns (momentum, consistency, and what the category context implies).
+3. Who this fund suits and who should avoid it.
+4. Key risks (market, credit, concentration, expense-ratio drag, manager/AMC dependence).
+5. What additional data I should pull before investing (expense ratio, AUM, portfolio holdings, rolling returns, benchmark, exit load).
+6. Sensible questions to ask before allocating.
+
+Rules:
+- This is research support, not personalized financial advice.
+- Separate facts (from the data above) from estimates and general commentary.
+- Flag when a conclusion depends on data not provided here.`
+  },
+  {
     name: "Decision Log Generator",
     description: "Turn research into a decision log draft.",
     category: "Decision Log",
